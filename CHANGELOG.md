@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- `torrents/info` passes a 401/403 from Decypharr through to the *arr, so it logs in again instead of seeing its Decypharr downloads vanish.
+- `QBIT_USERNAME` and `QBIT_PASSWORD` are optional (for qBittorrent's subnet auth bypass); a missing value no longer crashes at startup, and a failed login names the variables to check.
+- New settings: `LOG_LEVEL` (default `INFO`) and `REQUEST_TIMEOUT` (default `60` seconds).
+- Project: ruff lint in CI, Dependabot, contributing and security notes, issue and PR templates.
+
 ## 1.0.0 — 2026-10-09
 
 First release.
