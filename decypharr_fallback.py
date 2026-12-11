@@ -191,7 +191,8 @@ class Handler(BaseHTTPRequestHandler):
 
         log.warning("Decypharr refused add (%s): %s -> falling back to qBittorrent", status, " ".join(reason.split()))
         qbit.ensure_category(category_of(body or b"", ctype))
-        qstatus, qhdrs, qresp = qbit.request(method, "/api/v2/torrents/add", rewrite_category(body or b"", ctype), {"Content-Type": ctype})
+        fallback_body = rewrite_category(body or b"", ctype)
+        qstatus, _, qresp = qbit.request(method, "/api/v2/torrents/add", fallback_body, {"Content-Type": ctype})
         if 200 <= qstatus < 300 and qresp.strip() != b"Fails.":
             log.info("added to qBittorrent")
             return self._send(200, {"Content-Type": "text/plain"}, b"Ok.")
@@ -238,7 +239,8 @@ class Handler(BaseHTTPRequestHandler):
             "urls": f"magnet:?xt=urn:btih:{h}&dn={urllib.parse.quote(torrent.get('name', h))}",
             "category": cat + SUFFIX if cat else "",
         }).encode()
-        status, _, resp = qbit.request("POST", "/api/v2/torrents/add", form, {"Content-Type": "application/x-www-form-urlencoded"})
+        form_type = {"Content-Type": "application/x-www-form-urlencoded"}
+        status, _, resp = qbit.request("POST", "/api/v2/torrents/add", form, form_type)
         if not 200 <= status < 300 or resp.strip() == b"Fails.":
             log.error("could not move failed torrent %s to qBittorrent (%s): %s", torrent.get("name"), status, resp[:200])
             return False
