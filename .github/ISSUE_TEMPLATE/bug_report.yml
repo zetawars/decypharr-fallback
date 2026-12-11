@@ -1,0 +1,37 @@
+name: Bug report
+description: Something doesn't work as described in the README
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: decypharr-fallback log lines around the problem (`docker logs decypharr-fallback`). `LOG_LEVEL=DEBUG` gives more. Remove anything you don't want public.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: decypharr-fallback version
+      placeholder: e.g. 1.0.0 or latest (pulled 2026-12-01)
+    validations:
+      required: true
+  - type: input
+    id: others
+    attributes:
+      label: Decypharr, qBittorrent and *arr versions
+      placeholder: e.g. Decypharr 2.7, qBittorrent 5.0, Radarr 6.0
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Setup
+      description: Your decypharr-fallback compose service or environment variables (without passwords), and the download client settings in the *arr.
+      render: yaml

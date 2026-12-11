@@ -20,12 +20,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 DECYPHARR = os.environ.get("DECYPHARR_URL", "http://decypharr:8282").rstrip("/")
 QBIT = os.environ.get("QBIT_URL", "http://qbittorrent:8080").rstrip("/")
-QBIT_USER = os.environ["QBIT_USERNAME"]
-QBIT_PASS = os.environ["QBIT_PASSWORD"]
+# Empty credentials are allowed for qBittorrent's "bypass authentication" subnet whitelist.
+QBIT_USER = os.environ.get("QBIT_USERNAME", "")
+QBIT_PASS = os.environ.get("QBIT_PASSWORD", "")
 SUFFIX = "-fallback"
-TIMEOUT = 60
+TIMEOUT = int(os.environ.get("REQUEST_TIMEOUT", "60"))
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+logging.basicConfig(
+    level=os.environ.get("LOG_LEVEL", "INFO").upper(),
+    format="%(asctime)s %(levelname)s %(message)s",
+)
 log = logging.getLogger("decypharr-fallback")
 
 
@@ -44,7 +48,7 @@ class QBit:
         data = urllib.parse.urlencode({"username": QBIT_USER, "password": QBIT_PASS}).encode()
         with self.opener.open(urllib.request.Request(f"{QBIT}/api/v2/auth/login", data=data), timeout=TIMEOUT) as r:
             if r.status not in (200, 204) or r.read().strip() == b"Fails.":
-                raise RuntimeError("qBittorrent login failed")
+                raise RuntimeError("qBittorrent login failed: check QBIT_USERNAME and QBIT_PASSWORD")
 
     def request(self, method, path, body=None, headers=None):
         """Returns (status, headers, body). Re-logs in once on 401/403."""
@@ -191,7 +195,8 @@ class Handler(BaseHTTPRequestHandler):
 
         log.warning("Decypharr refused add (%s): %s -> falling back to qBittorrent", status, " ".join(reason.split()))
         qbit.ensure_category(category_of(body or b"", ctype))
-        qstatus, qhdrs, qresp = qbit.request(method, "/api/v2/torrents/add", rewrite_category(body or b"", ctype), {"Content-Type": ctype})
+        fallback_body = rewrite_category(body or b"", ctype)
+        qstatus, _, qresp = qbit.request(method, "/api/v2/torrents/add", fallback_body, {"Content-Type": ctype})
         if 200 <= qstatus < 300 and qresp.strip() != b"Fails.":
             log.info("added to qBittorrent")
             return self._send(200, {"Content-Type": "text/plain"}, b"Ok.")
@@ -204,6 +209,10 @@ class Handler(BaseHTTPRequestHandler):
             status, hdrs, resp = self._decypharr(method, body)
         except Exception as e:
             log.warning("Decypharr unreachable for info: %s", e)
+        if status in (401, 403):
+            # expired session or bad credentials: let the *arr log in again instead of
+            # showing it a list without its Decypharr downloads
+            return self._send(status, hdrs, resp)
         items = json.loads(resp) if 200 <= status < 300 else []
         category = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query)).get("category")
         try:
@@ -238,7 +247,8 @@ class Handler(BaseHTTPRequestHandler):
             "urls": f"magnet:?xt=urn:btih:{h}&dn={urllib.parse.quote(torrent.get('name', h))}",
             "category": cat + SUFFIX if cat else "",
         }).encode()
-        status, _, resp = qbit.request("POST", "/api/v2/torrents/add", form, {"Content-Type": "application/x-www-form-urlencoded"})
+        form_type = {"Content-Type": "application/x-www-form-urlencoded"}
+        status, _, resp = qbit.request("POST", "/api/v2/torrents/add", form, form_type)
         if not 200 <= status < 300 or resp.strip() == b"Fails.":
             log.error("could not move failed torrent %s to qBittorrent (%s): %s", torrent.get("name"), status, resp[:200])
             return False
@@ -270,6 +280,8 @@ class Handler(BaseHTTPRequestHandler):
 def serve(port, host="0.0.0.0"):
     server = ThreadingHTTPServer((host, port), Handler)
     log.info("decypharr-fallback on :%d  primary=%s  fallback=%s", server.server_port, DECYPHARR, QBIT)
+    if not QBIT_USER:
+        log.warning("QBIT_USERNAME is not set: qBittorrent must allow this host without authentication")
     return server
 
 

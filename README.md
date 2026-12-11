@@ -4,6 +4,8 @@
 
 Automatic fallback from [Decypharr](https://github.com/sirrobot01/decypharr) to a real qBittorrent for Radarr, Sonarr and other *arrs.
 
+An independent add-on: it is not part of Decypharr and not affiliated with it. Please report problems with it here, not to Decypharr.
+
 ## The problem
 
 When you use Decypharr (Real-Debrid, AllDebrid, TorBox…) as your *arr download client, some torrents never download:
@@ -58,15 +60,31 @@ It's a single Python file using only the standard library, with no dependencies.
 
 3. qBittorrent must save into a path the *arr can see, the same as for any qBittorrent client.
 
+Don't publish port 8283 to the internet: the service has no authentication of its own and holds your qBittorrent credentials. The *arrs reach it over the Docker network.
+
+### Without Compose
+
+```
+docker run -d --name decypharr-fallback --network <your-arr-network> \
+  -e DECYPHARR_URL=http://decypharr:8282 \
+  -e QBIT_URL=http://qbittorrent:8080 \
+  -e QBIT_USERNAME=admin -e QBIT_PASSWORD=secret \
+  ghcr.io/zetawars/decypharr-fallback:latest
+```
+
+Or without Docker, with Python 3.11 or newer: set the same environment variables and run `python decypharr_fallback.py`.
+
 ### Environment variables
 
 | Variable | Default | Description |
 |---|---|---|
 | `DECYPHARR_URL` | `http://decypharr:8282` | Decypharr base URL |
 | `QBIT_URL` | `http://qbittorrent:8080` | qBittorrent WebUI URL (`http://gluetun:8080` if it runs inside gluetun) |
-| `QBIT_USERNAME` | — (required) | qBittorrent WebUI username |
-| `QBIT_PASSWORD` | — (required) | qBittorrent WebUI password |
+| `QBIT_USERNAME` | empty | qBittorrent WebUI username. Leave empty only if qBittorrent skips authentication for this host (its "bypass authentication for clients in whitelisted IP subnets" option) |
+| `QBIT_PASSWORD` | empty | qBittorrent WebUI password |
 | `PORT` | `8283` | Port this service listens on |
+| `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING` or `ERROR` |
+| `REQUEST_TIMEOUT` | `60` | Seconds to wait for Decypharr or qBittorrent before giving up on a request |
 
 ## Health
 
@@ -87,6 +105,13 @@ INFO added to qBittorrent
 WARNING Decypharr reports Some.Movie.2010.1080p... as failed -> restarted on qBittorrent
 ```
 
+## Troubleshooting
+
+- **Test fails in the *arr with 401/403.** The username or password in the *arr's download client is wrong for Decypharr. These are passed straight through, on purpose.
+- **Adds fail with "qBittorrent login failed".** Check `QBIT_USERNAME` and `QBIT_PASSWORD`, and that `QBIT_URL` is reachable from this container (`GET /health` shows it).
+- **Fallback downloads never import.** qBittorrent's save path must be visible to the *arr at the same path, or you need a remote path mapping in the *arr, as with any qBittorrent client.
+- **Need more detail.** Set `LOG_LEVEL=DEBUG`.
+
 ## Limitations
 
 - A failed Decypharr torrent is only moved if this service saw it working first, so leftover broken entries are never resurrected. That state is kept in memory: a torrent that fails while the service is down stays in Decypharr's error state.
@@ -94,10 +119,13 @@ WARNING Decypharr reports Some.Movie.2010.1080p... as failed -> restarted on qBi
 - Fallback torrents seed according to your qBittorrent settings.
 - Tested with Radarr v6, Sonarr v4, Whisparr v3 and Decypharr 2.7.
 
-## Development
+## Contributing
+
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for how to run the tests, and [SECURITY.md](SECURITY.md) to report a security problem privately.
 
 ```
 python -m unittest discover -s tests -v
+ruff check .
 ```
 
 The tests run the real service between a fake Decypharr and a fake qBittorrent.

@@ -34,6 +34,8 @@ class FakeDecypharr(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urllib.parse.urlsplit(self.path).path
         if path == "/api/v2/torrents/info":
+            if FakeDecypharr.info_status != 200:
+                return self._reply(FakeDecypharr.info_status, b"Forbidden")
             items = [{"hash": "aaa", "name": "debrid item", "category": "radarr", "state": "downloading"}] + FakeDecypharr.extra
             return self._reply(200, json.dumps(items).encode(), "application/json")
         return self._reply(200, b"v2.7")
@@ -54,6 +56,7 @@ class FakeDecypharr(BaseHTTPRequestHandler):
 
 FakeDecypharr.posts = []
 FakeDecypharr.extra = []
+FakeDecypharr.info_status = 200
 
 
 class FakeQBit(BaseHTTPRequestHandler):
@@ -127,6 +130,7 @@ class RouterTest(unittest.TestCase):
         FakeQBit.posts.clear()
         FakeQBit.categories.pop("radarr-fallback", None)
         FakeDecypharr.extra.clear()
+        FakeDecypharr.info_status = 200
         FakeQBit.torrents = {"bbb": {"hash": "bbb", "name": "fallback item", "category": "radarr-fallback"}}
 
     def call(self, method, path, data=None, ctype="application/x-www-form-urlencoded"):
@@ -206,6 +210,11 @@ class RouterTest(unittest.TestCase):
         items = json.loads(self.call("GET", "/api/v2/torrents/info?category=radarr")[1])
         self.assertEqual([t["name"] for t in items if t["hash"] == "ccc"], ["moved"])
         self.assertEqual(len(FakeQBit.adds), 1)
+
+    def test_info_passes_auth_failure_through(self):
+        FakeDecypharr.info_status = 403
+        status, body = self.call("GET", "/api/v2/torrents/info?category=radarr")
+        self.assertEqual((status, body), (403, b"Forbidden"))
 
     def test_auth_failure_is_not_a_fallback(self):
         status, _ = self.call("POST", "/api/v2/torrents/add", {"urls": "magnet:?xt=badauth", "category": "radarr"})
