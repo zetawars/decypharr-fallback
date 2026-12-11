@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 — 2026-12-10
 
 - `torrents/info` passes a 401/403 from Decypharr through to the *arr, so it logs in again instead of seeing its Decypharr downloads vanish.
 - `QBIT_USERNAME` and `QBIT_PASSWORD` are optional (for qBittorrent's subnet auth bypass); a missing value no longer crashes at startup, and a failed login names the variables to check.
