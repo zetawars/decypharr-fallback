@@ -64,9 +64,11 @@ It's a single Python file using only the standard library, with no dependencies.
 |---|---|---|
 | `DECYPHARR_URL` | `http://decypharr:8282` | Decypharr base URL |
 | `QBIT_URL` | `http://qbittorrent:8080` | qBittorrent WebUI URL (`http://gluetun:8080` if it runs inside gluetun) |
-| `QBIT_USERNAME` | — (required) | qBittorrent WebUI username |
-| `QBIT_PASSWORD` | — (required) | qBittorrent WebUI password |
+| `QBIT_USERNAME` | empty | qBittorrent WebUI username. Leave empty only if qBittorrent skips authentication for this host (its "bypass authentication for clients in whitelisted IP subnets" option) |
+| `QBIT_PASSWORD` | empty | qBittorrent WebUI password |
 | `PORT` | `8283` | Port this service listens on |
+| `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING` or `ERROR` |
+| `REQUEST_TIMEOUT` | `60` | Seconds to wait for Decypharr or qBittorrent before giving up on a request |
 
 ## Health
 

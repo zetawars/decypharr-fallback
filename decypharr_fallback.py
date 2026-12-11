@@ -20,12 +20,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 DECYPHARR = os.environ.get("DECYPHARR_URL", "http://decypharr:8282").rstrip("/")
 QBIT = os.environ.get("QBIT_URL", "http://qbittorrent:8080").rstrip("/")
-QBIT_USER = os.environ["QBIT_USERNAME"]
-QBIT_PASS = os.environ["QBIT_PASSWORD"]
+# Empty credentials are allowed for qBittorrent's "bypass authentication" subnet whitelist.
+QBIT_USER = os.environ.get("QBIT_USERNAME", "")
+QBIT_PASS = os.environ.get("QBIT_PASSWORD", "")
 SUFFIX = "-fallback"
-TIMEOUT = 60
+TIMEOUT = int(os.environ.get("REQUEST_TIMEOUT", "60"))
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+logging.basicConfig(
+    level=os.environ.get("LOG_LEVEL", "INFO").upper(),
+    format="%(asctime)s %(levelname)s %(message)s",
+)
 log = logging.getLogger("decypharr-fallback")
 
 
@@ -44,7 +48,7 @@ class QBit:
         data = urllib.parse.urlencode({"username": QBIT_USER, "password": QBIT_PASS}).encode()
         with self.opener.open(urllib.request.Request(f"{QBIT}/api/v2/auth/login", data=data), timeout=TIMEOUT) as r:
             if r.status not in (200, 204) or r.read().strip() == b"Fails.":
-                raise RuntimeError("qBittorrent login failed")
+                raise RuntimeError("qBittorrent login failed: check QBIT_USERNAME and QBIT_PASSWORD")
 
     def request(self, method, path, body=None, headers=None):
         """Returns (status, headers, body). Re-logs in once on 401/403."""
@@ -272,6 +276,8 @@ class Handler(BaseHTTPRequestHandler):
 def serve(port, host="0.0.0.0"):
     server = ThreadingHTTPServer((host, port), Handler)
     log.info("decypharr-fallback on :%d  primary=%s  fallback=%s", server.server_port, DECYPHARR, QBIT)
+    if not QBIT_USER:
+        log.warning("QBIT_USERNAME is not set: qBittorrent must allow this host without authentication")
     return server
 
 
