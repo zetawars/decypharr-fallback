@@ -209,6 +209,10 @@ class Handler(BaseHTTPRequestHandler):
             status, hdrs, resp = self._decypharr(method, body)
         except Exception as e:
             log.warning("Decypharr unreachable for info: %s", e)
+        if status in (401, 403):
+            # expired session or bad credentials: let the *arr log in again instead of
+            # showing it a list without its Decypharr downloads
+            return self._send(status, hdrs, resp)
         items = json.loads(resp) if 200 <= status < 300 else []
         category = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query)).get("category")
         try:
